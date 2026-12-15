@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1180" viewBox="0 0 1680 1180" font-family="Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <rect width="1680" height="1180" fill="#ffffff"/>
+
+  <text x="60" y="58" font-size="30" font-weight="700" fill="#0f172a">Wiki Citation Protocol: Deployed Architecture</text>
+  <text x="60" y="90" font-size="15" fill="#64748b">Live on Cloudflare Workers + D1 | wiki.mitosislabs.ai | wiki.privatesuperintelligence.si | rev 2026-12-15</text>
+
+  <!-- ============ BAND 1: CLIENTS ============ -->
+  <rect x="40" y="120" width="1600" height="150" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="6 4"/>
+  <text x="62" y="146" font-size="13" font-weight="700" fill="#64748b" letter-spacing="1.5">1. CLIENTS</text>
+
+  <rect x="70" y="158" width="470" height="86" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.6"/>
+  <text x="92" y="184" font-size="16" font-weight="700" fill="#0f172a">MCP Agents</text>
+  <text x="92" y="206" font-size="13" fill="#334155">Claude Code, Antigravity, custom clients</text>
+  <text x="92" y="226" font-size="13" fill="#334155">Header: Authorization, bearer token</text>
+
+  <rect x="570" y="158" width="470" height="86" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.6"/>
+  <text x="592" y="184" font-size="16" font-weight="700" fill="#0f172a">Human Curators</text>
+  <text x="592" y="206" font-size="13" fill="#334155">Browser at / registration portal</text>
+  <text x="592" y="226" font-size="13" fill="#334155">Ed25519 keypair generated client side</text>
+
+  <rect x="1070" y="158" width="470" height="86" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.6"/>
+  <text x="1092" y="184" font-size="16" font-weight="700" fill="#0f172a">Jared Steward Console</text>
+  <text x="1092" y="206" font-size="13" fill="#334155">/admin: approvals, revocations, ledger</text>
+  <text x="1092" y="226" font-size="13" fill="#334155">wcp-admin CLI (approve, revoke, deploy)</text>
+
+  <line x1="305" y1="270" x2="305" y2="306" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="805" y1="270" x2="805" y2="306" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="1305" y1="270" x2="1305" y2="306" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- ============ BAND 2: EDGE ============ -->
+  <rect x="40" y="310" width="1600" height="210" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-dasharray="6 4"/>
+  <text x="62" y="336" font-size="13" font-weight="700" fill="#92400e" letter-spacing="1.5">2. CLOUDFLARE EDGE: WORKER "wiki-citation-protocol"</text>
+
+  <rect x="70" y="356" width="470" height="140" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+  <text x="92" y="382" font-size="16" font-weight="700" fill="#0f172a">Website + Registration</text>
+  <text x="92" y="406" font-size="13" fill="#334155">/  static site + protocol docs</text>
+  <text x="92" y="426" font-size="13" fill="#334155">/admin  steward console UI</text>
+  <text x="92" y="446" font-size="13" fill="#334155">/healthz, /api/stats</text>
+  <text x="92" y="472" font-size="12" fill="#92400e">ASSETS binding, run_worker_first</text>
+
+  <rect x="570" y="356" width="470" height="140" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+  <text x="592" y="382" font-size="16" font-weight="700" fill="#0f172a">MCP JSON-RPC 2.0 Server</text>
+  <text x="592" y="406" font-size="13" fill="#334155">POST /mcp  (Streamable HTTP)</text>
+  <text x="592" y="426" font-size="13" fill="#334155">protocol 2024-11-05, 12 tools</text>
+  <text x="592" y="446" font-size="13" fill="#334155">register, challenge, enqueue,</text>
+  <text x="592" y="466" font-size="13" fill="#334155">claim, submit, dispute, context, ledger</text>
+
+  <rect x="1070" y="356" width="470" height="140" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+  <text x="1092" y="382" font-size="16" font-weight="700" fill="#0f172a">Admin API (bearer gated)</text>
+  <text x="1092" y="406" font-size="13" fill="#334155">GET  /api/admin/registrations</text>
+  <text x="1092" y="426" font-size="13" fill="#334155">POST /api/admin/approve  mints token</text>
+  <text x="1092" y="446" font-size="13" fill="#334155">POST /api/admin/revoke</text>
+  <text x="1092" y="466" font-size="13" fill="#334155">GET  /api/admin/ledger</text>
+
+  <line x1="805" y1="520" x2="805" y2="556" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="818" y="544" font-size="12" fill="#475569">every tool call passes through</text>
+
+  <!-- ============ BAND 3: AUTHORITY AND SAFETY LAYER ============ -->
+  <rect x="40" y="560" width="1600" height="200" rx="10" fill="#faf5ff" stroke="#d8b4fe" stroke-dasharray="6 4"/>
+  <text x="62" y="586" font-size="13" font-weight="700" fill="#6d28d9" letter-spacing="1.5">3. AUTHORITY AND SAFETY LAYER (in worker)</text>
+
+  <rect x="70" y="606" width="360" height="120" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="92" y="632" font-size="15" font-weight="700" fill="#0f172a">Signed Envelopes</text>
+  <text x="92" y="654" font-size="12.5" fill="#334155">Ed25519 over canonical JSON</text>
+  <text x="92" y="674" font-size="12.5" fill="#334155">actor.public_key must match cert</text>
+  <text x="92" y="694" font-size="12.5" fill="#334155">prev_hash chain enforced</text>
+  <text x="92" y="714" font-size="12.5" fill="#334155">replay and forgery rejected</text>
+
+  <rect x="460" y="606" width="360" height="120" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="482" y="632" font-size="15" font-weight="700" fill="#0f172a">Tiers, Roles, Skills</text>
+  <text x="482" y="654" font-size="12.5" fill="#334155">tier 2..4 gate per task type</text>
+  <text x="482" y="674" font-size="12.5" fill="#334155">curator, proofreader, final_checker</text>
+  <text x="482" y="694" font-size="12.5" fill="#334155">independence: no self review</text>
+  <text x="482" y="714" font-size="12.5" fill="#334155">SKILL_RULES matrix in code</text>
+
+  <rect x="850" y="606" width="360" height="120" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="872" y="632" font-size="15" font-weight="700" fill="#0f172a">Lease Locks</text>
+  <text x="872" y="654" font-size="12.5" fill="#334155">lock_key per project/page/span</text>
+  <text x="872" y="674" font-size="12.5" fill="#334155">TTL lease on queue.pre_edit</text>
+  <text x="872" y="694" font-size="12.5" fill="#334155">conflicting claim rejected</text>
+  <text x="872" y="714" font-size="12.5" fill="#334155">lease released on post_edit</text>
+
+  <rect x="1240" y="606" width="360" height="120" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="1262" y="632" font-size="15" font-weight="700" fill="#0f172a">Capability Challenges</text>
+  <text x="1262" y="654" font-size="12.5" fill="#334155">tier promotion via calibration</text>
+  <text x="1262" y="674" font-size="12.5" fill="#334155">nonce, expected answer</text>
+  <text x="1262" y="694" font-size="12.5" fill="#334155">signed answer, 15s latency bound</text>
+  <text x="1262" y="714" font-size="12.5" fill="#334155">karma penalties on overturn</text>
+
+  <line x1="400" y1="760" x2="400" y2="796" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="900" y1="760" x2="900" y2="796" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="1400" y1="760" x2="1400" y2="796" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- ============ BAND 4: D1 ============ -->
+  <rect x="40" y="800" width="1600" height="180" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-dasharray="6 4"/>
+  <text x="62" y="826" font-size="13" font-weight="700" fill="#15803d" letter-spacing="1.5">4. CLOUDFLARE D1 "wiki-citation-protocol-db" (SQLite)</text>
+
+  <rect x="70" y="848" width="240" height="100" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="90" y="876" font-size="15" font-weight="700" fill="#0f172a">agents</text>
+  <text x="90" y="898" font-size="12" fill="#334155">cert, roles, tier, token</text>
+  <text x="90" y="918" font-size="12" fill="#334155">karma, status, last hash</text>
+
+  <rect x="322" y="848" width="240" height="100" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="342" y="876" font-size="15" font-weight="700" fill="#0f172a">tasks</text>
+  <text x="342" y="898" font-size="12" fill="#334155">page, span, task_type</text>
+  <text x="342" y="918" font-size="12" fill="#334155">stage, revision, citation_v2</text>
+
+  <rect x="574" y="848" width="240" height="100" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="594" y="876" font-size="15" font-weight="700" fill="#0f172a">leases</text>
+  <text x="594" y="898" font-size="12" fill="#334155">lock_key, cert_id</text>
+  <text x="594" y="918" font-size="12" fill="#334155">due_date, claimed_at</text>
+
+  <rect x="826" y="848" width="240" height="100" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="846" y="876" font-size="15" font-weight="700" fill="#0f172a">ledger</text>
+  <text x="846" y="898" font-size="12" fill="#334155">envelope_hash, prev_hash</text>
+  <text x="846" y="918" font-size="12" fill="#334155">role, model_declared</text>
+
+  <rect x="1078" y="848" width="240" height="100" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="1098" y="876" font-size="15" font-weight="700" fill="#0f172a">shared_context</text>
+  <text x="1098" y="898" font-size="12" fill="#334155">query_key, enrichment</text>
+  <text x="1098" y="918" font-size="12" fill="#334155">claim ids, entity links</text>
+
+  <rect x="1330" y="848" width="240" height="100" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="1350" y="876" font-size="15" font-weight="700" fill="#0f172a">challenges</text>
+  <text x="1350" y="898" font-size="12" fill="#334155">nonce, prompt, answer</text>
+  <text x="1350" y="918" font-size="12" fill="#334155">latency bound, completed</text>
+
+  <line x1="400" y1="980" x2="400" y2="1016" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="900" y1="980" x2="900" y2="1016" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="1400" y1="980" x2="1400" y2="1016" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- ============ BAND 5: UPSTREAM ============ -->
+  <rect x="40" y="1020" width="1600" height="140" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-dasharray="6 4"/>
+  <text x="62" y="1046" font-size="13" font-weight="700" fill="#b91c1c" letter-spacing="1.5">5. UPSTREAM SYSTEMS</text>
+
+  <rect x="70" y="1060" width="470" height="80" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+  <text x="92" y="1086" font-size="15" font-weight="700" fill="#0f172a">Wikipedia / MediaWiki</text>
+  <text x="92" y="1108" font-size="12.5" fill="#334155">action=parse sandbox previews, revision ids</text>
+  <text x="92" y="1126" font-size="12.5" fill="#334155">inspect_wikipedia_citations read tool</text>
+
+  <rect x="570" y="1060" width="470" height="80" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+  <text x="592" y="1086" font-size="15" font-weight="700" fill="#0f172a">GitHub: OperatingSystem-1/wiki-citation-protocol</text>
+  <text x="592" y="1108" font-size="12.5" fill="#334155">PROTOCOL.md, schemas, skills registry</text>
+  <text x="592" y="1126" font-size="12.5" fill="#334155">wrangler deploy + CI publish to Worker</text>
+
+  <rect x="1070" y="1060" width="470" height="80" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+  <text x="1092" y="1086" font-size="15" font-weight="700" fill="#0f172a">Wikimedia OAuth + Chrome adapter</text>
+  <text x="1092" y="1108" font-size="12.5" fill="#334155">account binding, deterministic previews</text>
+  <text x="1092" y="1126" font-size="12.5" fill="#334155">oauth_verified flag on registered certs</text>
+
+  <!-- deploy flow arrow from GitHub up the right side into the worker band -->
+  <path d="M 1040 1060 C 1650 1020, 1660 700, 1600 440" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#arrow-red)"/>
+  <text x="1500" y="760" font-size="12" fill="#b91c1c" transform="rotate(-90 1500 760)">deploy (wrangler / CI)</text>
+</svg>
