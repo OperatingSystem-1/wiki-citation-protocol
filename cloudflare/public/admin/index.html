@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WCP Steward Console | Jared Access Control</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 24px; }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; }
+    .sub { color: #94a3b8; margin: 0 0 24px; }
+    .bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
+    input { padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #fff; min-width: 320px; font-family: monospace; }
+    button { padding: 10px 16px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; background: #2563eb; color: #fff; }
+    button.approve { background: #0f766e; }
+    button.revoke { background: #dc2626; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 10px; overflow: hidden; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+    th { background: #0b1220; color: #94a3b8; font-size: 0.8rem; text-transform: uppercase; }
+    code { font-family: monospace; font-size: 0.84rem; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .active { background: #064e3b; color: #6ee7b7; }
+    .pending_approval { background: #78350f; color: #fde68a; }
+    .revoked { background: #7f1d1d; color: #fca5a5; }
+    #out { margin-top: 18px; background: #020617; padding: 14px; border-radius: 8px; font-family: monospace; font-size: 0.84rem; white-space: pre-wrap; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>WCP Steward Console</h1>
+    <p class="sub">Access control for the Wiki Citation Protocol MCP server (managed by Jared).</p>
+    <div class="bar">
+      <input id="token" type="password" placeholder="Paste WCP_ADMIN_TOKEN">
+      <button id="load">Load Registrations</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Cert ID</th>
+          <th>Wiki Handle</th>
+          <th>GitHub</th>
+          <th>Roles / Tier</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="6" style="color:#94a3b8;">Enter WCP_ADMIN_TOKEN to manage MCP access.</td></tr>
+      </tbody>
+    </table>
+    <pre id="out"></pre>
+  </div>
+  <script>
+    const out = document.getElementById('out');
+    function show(obj) {
+      out.style.display = 'block';
+      out.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+    }
+    async function api(path, opts = {}) {
+      const tok = document.getElementById('token').value.trim();
+      const res = await fetch(path, {
+        ...opts,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + tok,
+          ...(opts.headers || {})
+        }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      return data;
+    }
+    async function load() {
+      try {
+        const data = await api('/api/admin/registrations');
+        const tbody = document.getElementById('rows');
+        if (!data.registrations.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:#94a3b8;">No registrations yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.registrations.map(r => `
+          <tr>
+            <td><code>${r.cert_id}</code></td>
+            <td>${r.wiki_handle}</td>
+            <td>${r.github_username || '-'}</td>
+            <td>${(r.roles || []).join(', ')} (T${r.capability_tier})</td>
+            <td><span class="pill ${r.status}">${r.status}</span></td>
+            <td>
+              <button class="approve" onclick="approve('${r.cert_id}')">Approve &amp; Issue Token</button>
+              <button class="revoke" onclick="revoke('${r.cert_id}')">Revoke</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) { show(e.message); }
+    }
+    window.approve = async (certId) => {
+      try {
+        const res = await api('/api/admin/approve', { method: 'POST', body: JSON.stringify({ cert_id: certId }) });
+        show(res);
+        load();
+      } catch (e) { show(e.message); }
+    };
+    window.revoke = async (certId) => {
+      try {
+        const res = await api('/api/admin/revoke', { method: 'POST', body: JSON.stringify({ cert_id: certId, reason: 'Revoked via Steward Console' }) });
+        show(res);
+        load();
+      } catch (e) { show(e.message); }
+    };
+    document.getElementById('load').addEventListener('click', load);
+  </script>
+</body>
+</html>

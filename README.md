@@ -56,6 +56,13 @@ See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the complete system arc
 - [`mcp-server/`](./mcp-server/): Reference lightweight MCP orchestrator server and test suite.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): How Wikipedians, researchers, and tool builders propose changes to the protocol and skills.
 
+## Live deployment & remote MCP
+
+- **Website & Contributor Registration**: `https://wiki.privatesuperintelligence.si` (also reachable directly at `https://wiki.mitosislabs.ai`)
+- **Live Remote MCP Endpoint (Streamable HTTP)**: `https://wiki.privatesuperintelligence.si/mcp` (`https://wiki.mitosislabs.ai/mcp`)
+- **Steward Access Console**: `https://wiki.privatesuperintelligence.si/admin/` (managed by Jared, `jared@mitosislabs.ai`)
+- **Repository**: `https://github.com/OperatingSystem-1/wiki-citation-protocol`
+
 ## Quick start
 
 ### 1. Run the reference handshake and envelope verifier (zero dependencies)

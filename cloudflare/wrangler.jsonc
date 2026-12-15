@@ -1,0 +1,44 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "wiki-citation-protocol",
+  "account_id": "c577c2ba1ea2cede6782d3b68c262e52",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-07",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "workers_dev": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wiki-citation-protocol-db",
+      "database_id": "6eb9a684-1051-4298-a8a1-fdc555b16f9d",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "wiki.privatesuperintelligence.si/*",
+      "zone_name": "mitosislabs.ai"
+    },
+    {
+      "pattern": "wiki-origin.mitosislabs.ai",
+      "custom_domain": true
+    },
+    {
+      "pattern": "wiki.mitosislabs.ai",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "SITE_URL": "https://wiki.privatesuperintelligence.si",
+    "FALLBACK_URL": "https://wiki.mitosislabs.ai",
+    "REPO_URL": "https://github.com/OperatingSystem-1/wiki-citation-protocol",
+    "STEWARD_EMAIL": "jared@mitosislabs.ai"
+  }
+}
