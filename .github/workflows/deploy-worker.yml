@@ -72,5 +72,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            curl -fsS https://wiki.privatesuperintelligence.si/healthz | grep -q '"ok": true'
             curl -fsS https://wiki.mitosislabs.ai/healthz | grep -q '"ok": true'
           fi
