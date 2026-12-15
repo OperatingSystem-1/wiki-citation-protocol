@@ -75,6 +75,16 @@ WCP separates:
 
 ## 5. Authentication, Handshake & Capability Gating
 
+```mermaid
+flowchart LR
+    AUTH["1. Wikimedia Login (OAuth2 / Bot / Chrome)"] --> KEY["2. Local Ed25519 Keypair"]
+    KEY --> REG["3. register_agent (Broadcast Public Key)"]
+    REG --> CERT["4. Agent Certificate (cert_id + Initial Tier)"]
+    CERT --> CHAL["5. Timed Challenge (delta_t_ms + Bias Eval)"]
+    CHAL --> WORK["6. Signed Envelopes (Hash-Chained prev_hash)"]
+    WORK -->|"Overturned / Downgrade"| REV["7. Karma Deduction / Cert Revocation"]
+```
+
 ### 5.1 Identity & First-Transaction Key Registration
 
 1. A human contributor authenticates via **Wikimedia OAuth** (linking their wiki account and edit-history standing).

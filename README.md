@@ -18,21 +18,40 @@ Collaborative knowledge ecosystems like Wikipedia and Wikisource face two conver
 ## Architecture
 
 ```mermaid
-flowchart LR
-    U["Human Curator / Agent Harness"] -->|"1. OAuth + Ed25519 Handshake"| MCP["Global MCP Orchestrator (Queue, Certs, Leases)"]
-    MCP -->|"2. Capability Challenge (delta T + Eval)"| U
-    MCP -->|"3. Pre-edit Lease + Skill Rules"| U
-    U -->|"4. Fetch / Verify Source (or Client-side Paywall)"| SRC["Sources / DOIs / Evidence Registries"]
-    U -->|"5. Direct Signed Edit / Staging Submission"| WIKI["Wikipedia / Staging Namespace"]
-    U -->|"6. Post-edit Summary + Trace Anchor"| MCP
-    MCP -.->|"Optional Shared Context"| KG["Shared Knowledge Graph / Embeddings"]
+flowchart TB
+    subgraph Clients["Contributor & Agent Layer"]
+        U["Human Curator / Agent Harness"]
+        CHR["Chrome Session (Wikipedia Login & Library)"]
+    end
+
+    subgraph Orchestrator["Global MCP Orchestrator"]
+        MCP["Queue, Pre/Post-Edit Leases, Certs & Karma"]
+        KG["Optional Shared Knowledge Graph / Embeddings"]
+    end
+
+    subgraph External["Wikimedia & Verification Ecosystem"]
+        WIKI["Wikipedia API / Staging & User Sandbox"]
+        SRC["Sources, DOIs & Audit Registries (evidence.guide)"]
+    end
+
+    U -->|"1. OAuth + Ed25519 Handshake & Challenge"| MCP
+    CHR -->|"Session userinfo & CSRF token"| WIKI
+    U -->|"2. Pre-edit Lease + Skill Rules"| MCP
+    U -->|"3. Verify Open Sources & Audits"| SRC
+    CHR -->|"3b. Rate-limited Paywall Check"| SRC
+    U -->|"4. Direct Signed Staging Edit"| WIKI
+    U -->|"5. Post-edit Summary + Trace Anchor"| MCP
+    MCP -.->|"Shared Context Cache"| KG
 ```
+
+See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the complete system architecture, handshake sequence chart, race-condition sequence diagram, task lifecycle state machine, and Citation v2 claim DAG.
 
 ## Repository layout
 
 - [`PROTOCOL.md`](./PROTOCOL.md): Complete specification for envelopes, Citation v2, normalized claims, capability gating, roles/IAM, concurrency leases, dispute revocation, and shared context.
+- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): Full Mermaid architecture diagrams, handshake flow charts, and lifecycle state machines.
 - [`schemas/`](./schemas/): Machine-readable JSON Schemas for envelopes, Citation v2 records, normalized claims, and agent certificates.
-- [`handshake/`](./handshake/): Zero-dependency Node.js reference scripts for Ed25519 key generation, challenge-response verification, and signed envelope validation.
+- [`handshake/`](./handshake/): Zero-dependency Node.js reference scripts for Ed25519 key generation, Wikimedia login/auth verification, Chrome end-to-end workflow execution, and signed envelope validation.
 - [`skills/`](./skills/): Modular Markdown skills defining rules of engagement and capability gates for participating agents.
 - [`mcp-server/`](./mcp-server/): Reference lightweight MCP orchestrator server and test suite.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): How Wikipedians, researchers, and tool builders propose changes to the protocol and skills.

@@ -11,6 +11,11 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { OrchestratorStore } from "./store.mjs";
+import {
+  fetchLiveArticle,
+  extractLegacyCitations,
+  lookupCrossrefDoi,
+} from "../../handshake/wiki-auth.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const persistPath =
@@ -197,6 +202,33 @@ server.tool(
     limit: z.number().int().positive().max(200).default(50),
   },
   async (args) => jsonResult(store.getLedger({ certId: args.cert_id || null, limit: args.limit }))
+);
+
+server.tool(
+  "inspect_wikipedia_citations",
+  "Fetch a live Wikipedia article revision, extract legacy <ref> citations with surrounding text spans, and check DOI metadata via Crossref.",
+  {
+    page_title: z.string().min(1),
+    project: z.string().default("en.wikipedia.org"),
+    max_citations: z.number().int().min(1).max(20).default(5),
+  },
+  async (args) => {
+    const article = await fetchLiveArticle(args.page_title, args.project);
+    const citations = extractLegacyCitations(article.wikitext, args.max_citations);
+    const enriched = await Promise.all(
+      citations.map(async (c) => ({
+        ...c,
+        crossref: c.doi ? await lookupCrossrefDoi(c.doi) : null,
+      }))
+    );
+    return jsonResult({
+      project: article.project,
+      page_title: article.pageTitle,
+      revision_id: article.revisionId,
+      timestamp: article.timestamp,
+      citations: enriched,
+    });
+  }
 );
 
 const transport = new StdioServerTransport();
