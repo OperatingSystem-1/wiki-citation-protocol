@@ -46,8 +46,9 @@ node handshake/wiki-auth.mjs --chrome
 WIKI_OAUTH_TOKEN=... node handshake/wiki-auth.mjs --oauth
 WIKI_BOT_USERNAME=... WIKI_BOT_PASSWORD=... node handshake/wiki-auth.mjs --bot
 
-# Run the full Chrome + live MCP orchestrator workflow (dry run or safe User Sandbox write)
+# Run the full Chrome + live MCP orchestrator workflow (dry run, live Chrome preview, or User Sandbox write)
 node handshake/chrome-workflow.mjs --page "LIGO"
+node handshake/chrome-workflow.mjs --page "LIGO" --ui-preview
 node handshake/chrome-workflow.mjs --page "LIGO" --write-sandbox
 
 # Generate a local Ed25519 keypair under handshake/.keys/

@@ -290,6 +290,79 @@ export function editUserSandboxViaChrome({
   return JSON.parse(raw);
 }
 
+export function openSandboxPreviewInChrome({
+  project = "en.wikipedia.org",
+  sandboxPageTitle,
+  text,
+  summary,
+}) {
+  const editUrl = `https://${project}/w/index.php?title=${encodeURIComponent(sandboxPageTitle)}&action=edit&veswitched=1`;
+  const escapedUrl = editUrl.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const textB64 = Buffer.from(text, "utf8").toString("base64");
+  const summaryB64 = Buffer.from(summary, "utf8").toString("base64");
+
+  const fillJs = `(function(){
+    function decodeUtf8(b64){
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+    var box = document.querySelector("#wpTextbox1");
+    var sum = document.querySelector("#wpSummary");
+    var previewBtn = document.querySelector("#wpPreview");
+    if (!box || !previewBtn) {
+      return JSON.stringify({ ok: false, error: "Wikipedia wikitext edit form not ready.", url: location.href });
+    }
+    var content = decodeUtf8("${textB64}");
+    var sumText = decodeUtf8("${summaryB64}");
+    box.value = content;
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    if (sum) {
+      sum.value = sumText;
+      sum.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    previewBtn.click();
+    return JSON.stringify({ ok: true, previewTriggered: true, textLength: box.value.length, url: location.href });
+  })()`;
+  const escapedFillJs = fillJs.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, " ");
+
+  const checkJs = `(function(){
+    var preview = document.querySelector("#wikiPreview");
+    var box = document.querySelector("#wpTextbox1");
+    var captcha = document.querySelector(".fancycaptcha-image, #mw-input-captchaWord, .h-captcha, iframe[src*=hcaptcha]");
+    var saveBtn = document.querySelector("#wpSave");
+    return JSON.stringify({
+      url: location.href,
+      title: document.title,
+      textboxLength: box ? box.value.length : 0,
+      hasRenderedPreview: Boolean(preview && preview.innerText.trim().length > 0),
+      previewHeading: preview ? preview.innerText.trim().slice(0, 180) : null,
+      captchaPresentOnPage: Boolean(captcha),
+      publishButtonReady: Boolean(saveBtn)
+    });
+  })()`;
+  const escapedCheckJs = checkJs.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, " ");
+
+  const script = `
+tell application "Google Chrome"
+  set editTab to make new tab at end of tabs of window 1 with properties {URL:"${escapedUrl}"}
+  delay 4
+  set fillOut to execute (active tab of window 1) javascript "${escapedFillJs}"
+  delay 5
+  set checkOut to execute (active tab of window 1) javascript "${escapedCheckJs}"
+  return fillOut & "|||" & checkOut
+end tell`;
+  const raw = runAppleScript(script);
+  const [fillStr, checkStr] = raw.split("|||");
+  return {
+    fill: JSON.parse(fillStr),
+    preview: JSON.parse(checkStr),
+    editUrl,
+  };
+}
+
 export async function fetchLiveArticle(pageTitle, project = "en.wikipedia.org") {
   const url =
     `https://${project}/w/api.php?action=query&titles=${encodeURIComponent(pageTitle)}` +
@@ -326,10 +399,17 @@ export function extractLegacyCitations(wikitext, maxCount = 5) {
     const titleMatch = rawRef.match(/title\s*=\s*([^|}\n]+)/i);
 
     const start = match.index;
-    const before = wikitext.slice(Math.max(0, start - 260), start);
+    const before = wikitext.slice(Math.max(0, start - 320), start);
     const after = wikitext.slice(start + match[0].length, start + match[0].length + 120);
-    const sentences = before.replace(/<ref[\s\S]*?<\/ref>/gi, "").split(/(?<=[.!?])\s+/);
-    const targetExact = (sentences[sentences.length - 1] || before.slice(-120)).trim();
+    // Strip leading infobox/template blocks before splitting into sentences
+    const cleanedBefore = before
+      .replace(/^[\s\S]*\}\}\s*/g, "")
+      .replace(/<ref[\s\S]*?<\/ref>/gi, "")
+      .replace(/'''?/g, "")
+      .replace(/\[\[([^|\]]+\|)?([^\]]+)\]\]/g, "$2")
+      .trim();
+    const sentences = cleanedBefore.split(/(?<=[.!?])\s+/);
+    const targetExact = (sentences[sentences.length - 1] || cleanedBefore).trim();
 
     results.push({
       index: results.length + 1,
@@ -338,9 +418,9 @@ export function extractLegacyCitations(wikitext, maxCount = 5) {
       url: urlMatch ? urlMatch[0].trim() : null,
       title: titleMatch ? titleMatch[1].trim() : null,
       targetSpan: {
-        exact: targetExact.replace(/\[\[([^|\]]+\|)?([^\]]+)\]\]/g, "$2").slice(0, 240),
-        prefix: before.slice(-80, -Math.min(targetExact.length, 80)).trim(),
-        suffix: after.replace(/\s+/g, " ").trim().slice(0, 80),
+        exact: targetExact.slice(0, 240),
+        prefix: cleanedBefore.slice(0, Math.max(0, cleanedBefore.length - targetExact.length)).slice(-80).trim(),
+        suffix: after.replace(/'''?/g, "").replace(/\[\[([^|\]]+\|)?([^\]]+)\]\]/g, "$2").replace(/\s+/g, " ").trim().slice(0, 80),
       },
     });
   }

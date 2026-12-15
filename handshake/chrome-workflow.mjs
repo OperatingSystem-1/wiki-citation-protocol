@@ -22,6 +22,7 @@ import {
 import {
   checkChromeWikipediaSession,
   editUserSandboxViaChrome,
+  openSandboxPreviewInChrome,
   fetchLiveArticle,
   extractLegacyCitations,
   lookupCrossrefDoi,
@@ -58,6 +59,7 @@ async function main() {
   const pageTitle = pageIdx >= 0 && args[pageIdx + 1] ? args[pageIdx + 1] : "LIGO";
   const project = "en.wikipedia.org";
   const writeSandbox = args.includes("--write-sandbox");
+  const uiPreview = args.includes("--ui-preview");
   const allowAnonDryRun = args.includes("--allow-anon-dry-run");
 
   console.log("=== Wiki Citation Protocol: Full Chrome + MCP Workflow ===");
@@ -247,21 +249,34 @@ async function main() {
         : [],
     };
 
-    // 7. Optional safe edit to the contributor's own User:<Handle>/WCP_sandbox inside Chrome
+    // 7. Optional safe edit or visible UI preview on User:<Handle>/WCP_sandbox inside Chrome
     let sandboxResult = null;
+    let uiPreviewResult = null;
     let finalRevId = article.revisionId;
-    if (writeSandbox && session.authenticated) {
-      const sandboxTitle = `User:${wikiHandle}/WCP_sandbox`;
-      const wikitextDraft =
-        `== Wiki Citation Protocol Staging Draft ==\n` +
-        `Target article: [[${article.pageTitle}]] (revid ${article.revisionId})\n\n` +
-        `Certificate: <code>${cert.cert_id}</code> (Ed25519 hash-chained)\n\n` +
-        `<syntaxhighlight lang="json">\n${JSON.stringify(citationV2, null, 2)}\n</syntaxhighlight>\n`;
+    const sandboxTitle = `User:${wikiHandle}/WCP_sandbox`;
+    const wikitextDraft =
+      `== Wiki Citation Protocol Staging Draft ==\n` +
+      `Target article: [[${article.pageTitle}]] (revid ${article.revisionId})\n\n` +
+      `Certificate: <code>${cert.cert_id}</code> (Ed25519 hash-chained)\n\n` +
+      `<syntaxhighlight lang="json">\n${JSON.stringify(citationV2, null, 2)}\n</syntaxhighlight>\n`;
+    const editSummary = `WCP Citation v2 staging draft for [[${article.pageTitle}]] (cert ${cert.cert_id})`;
+
+    if (uiPreview && session.authenticated) {
+      uiPreviewResult = openSandboxPreviewInChrome({
+        project,
+        sandboxPageTitle: sandboxTitle,
+        text: wikitextDraft,
+        summary: editSummary,
+      });
+      console.log(
+        `7. Opened live Wikipedia preview in Chrome for ${sandboxTitle}: hasRenderedPreview=${uiPreviewResult.preview.hasRenderedPreview}, publishButtonReady=${uiPreviewResult.preview.publishButtonReady}, captchaPresentOnPage=${uiPreviewResult.preview.captchaPresentOnPage}`
+      );
+    } else if (writeSandbox && session.authenticated) {
       sandboxResult = editUserSandboxViaChrome({
         project,
         sandboxPageTitle: sandboxTitle,
         text: wikitextDraft,
-        summary: `WCP Citation v2 staging draft for [[${article.pageTitle}]] (cert ${cert.cert_id})`,
+        summary: editSummary,
       });
       if (sandboxResult?.edit?.result === "Success") {
         finalRevId = sandboxResult.edit.newrevid || finalRevId;
@@ -276,7 +291,7 @@ async function main() {
         console.log(`7. Sandbox write did not succeed: ${JSON.stringify(sandboxResult)}`);
       }
     } else {
-      console.log("7. Sandbox write skipped (pass --write-sandbox with an authenticated Chrome session to save to User:<Handle>/WCP_sandbox).");
+      console.log("7. Sandbox write skipped (pass --ui-preview or --write-sandbox with an authenticated Chrome session).");
     }
 
     // 8. Submit signed post-edit summary chained to pre-edit hash
@@ -291,9 +306,11 @@ async function main() {
           citation_v2: citationV2,
           sandbox_status: sandboxSaved
             ? "saved"
-            : sandboxResult?.edit?.captcha
-              ? "blocked_by_wikipedia_captcha"
-              : "dry_run",
+            : uiPreviewResult?.preview?.hasRenderedPreview
+              ? "preview_rendered_in_chrome"
+              : sandboxResult?.edit?.captcha
+                ? "blocked_by_wikipedia_captcha"
+                : "dry_run",
           sandbox_edit: sandboxSaved ? sandboxResult.edit : null,
         },
         actor,
@@ -301,7 +318,9 @@ async function main() {
         modelDeclared: "chrome-session-verified/wcp-0.1",
         sideEffects: sandboxSaved
           ? ["user_sandbox_write", "citation_v2_index_emit"]
-          : ["staging_dry_run"],
+          : uiPreviewResult?.preview?.hasRenderedPreview
+            ? ["chrome_sandbox_preview_rendered"]
+            : ["staging_dry_run"],
       }),
       keys.privateKeyPem
     );
