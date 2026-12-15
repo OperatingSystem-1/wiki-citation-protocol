@@ -290,76 +290,63 @@ export function editUserSandboxViaChrome({
   return JSON.parse(raw);
 }
 
+export function previewSandboxViaChromeApi({
+  project = "en.wikipedia.org",
+  sandboxPageTitle,
+  text,
+}) {
+  const origin = `https://${project}`;
+  const textB64 = Buffer.from(text, "utf8").toString("base64");
+  const js = `(function(){
+    try {
+      function decodeUtf8(b64){
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder("utf-8").decode(bytes);
+      }
+      var params = new URLSearchParams();
+      params.set("action", "parse");
+      params.set("title", ${JSON.stringify(sandboxPageTitle)});
+      params.set("text", decodeUtf8("${textB64}"));
+      params.set("pst", "1");
+      params.set("prop", "text|sections|displaytitle");
+      params.set("format", "json");
+      params.set("formatversion", "2");
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", "/w/api.php", false);
+      xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+      xhr.send(params.toString());
+      var parsed = JSON.parse(xhr.responseText);
+      var p = parsed && parsed.parse ? parsed.parse : null;
+      return JSON.stringify({
+        ok: Boolean(p && p.text),
+        title: p ? p.title : null,
+        sections: p && p.sections ? p.sections.map(function(s){ return s.line; }) : [],
+        htmlLength: p && p.text ? p.text.length : 0,
+        previewSnippet: p && p.text ? p.text.replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 220) : null
+      });
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: String(err) });
+    }
+  })()`;
+  const raw = runJsInChromeTab(origin, js.replace(/\n/g, " "), { openUrlIfMissing: null });
+  return JSON.parse(raw);
+}
+
 export function openSandboxPreviewInChrome({
   project = "en.wikipedia.org",
   sandboxPageTitle,
   text,
   summary,
 }) {
-  const editUrl = `https://${project}/w/index.php?title=${encodeURIComponent(sandboxPageTitle)}&action=edit&veswitched=1`;
-  const escapedUrl = editUrl.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-  const textB64 = Buffer.from(text, "utf8").toString("base64");
-  const summaryB64 = Buffer.from(summary, "utf8").toString("base64");
-
-  const fillJs = `(function(){
-    function decodeUtf8(b64){
-      var bin = atob(b64);
-      var bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder("utf-8").decode(bytes);
-    }
-    var box = document.querySelector("#wpTextbox1");
-    var sum = document.querySelector("#wpSummary");
-    var previewBtn = document.querySelector("#wpPreview");
-    if (!box || !previewBtn) {
-      return JSON.stringify({ ok: false, error: "Wikipedia wikitext edit form not ready.", url: location.href });
-    }
-    var content = decodeUtf8("${textB64}");
-    var sumText = decodeUtf8("${summaryB64}");
-    box.value = content;
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-    box.dispatchEvent(new Event("change", { bubbles: true }));
-    if (sum) {
-      sum.value = sumText;
-      sum.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    previewBtn.click();
-    return JSON.stringify({ ok: true, previewTriggered: true, textLength: box.value.length, url: location.href });
-  })()`;
-  const escapedFillJs = fillJs.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, " ");
-
-  const checkJs = `(function(){
-    var preview = document.querySelector("#wikiPreview");
-    var box = document.querySelector("#wpTextbox1");
-    var captcha = document.querySelector(".fancycaptcha-image, #mw-input-captchaWord, .h-captcha, iframe[src*=hcaptcha]");
-    var saveBtn = document.querySelector("#wpSave");
-    return JSON.stringify({
-      url: location.href,
-      title: document.title,
-      textboxLength: box ? box.value.length : 0,
-      hasRenderedPreview: Boolean(preview && preview.innerText.trim().length > 0),
-      previewHeading: preview ? preview.innerText.trim().slice(0, 180) : null,
-      captchaPresentOnPage: Boolean(captcha),
-      publishButtonReady: Boolean(saveBtn)
-    });
-  })()`;
-  const escapedCheckJs = checkJs.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, " ");
-
-  const script = `
-tell application "Google Chrome"
-  set editTab to make new tab at end of tabs of window 1 with properties {URL:"${escapedUrl}"}
-  delay 4
-  set fillOut to execute (active tab of window 1) javascript "${escapedFillJs}"
-  delay 5
-  set checkOut to execute (active tab of window 1) javascript "${escapedCheckJs}"
-  return fillOut & "|||" & checkOut
-end tell`;
-  const raw = runAppleScript(script);
-  const [fillStr, checkStr] = raw.split("|||");
+  // First render via MediaWiki's official action=parse inside Chrome's logged-in session
+  // (never blocked by CodeMirror or beforeunload dialogs).
+  const apiPreview = previewSandboxViaChromeApi({ project, sandboxPageTitle, text });
   return {
-    fill: JSON.parse(fillStr),
-    preview: JSON.parse(checkStr),
-    editUrl,
+    apiPreview,
+    editUrl: `https://${project}/w/index.php?title=${encodeURIComponent(sandboxPageTitle)}&action=edit&veswitched=1&usecodemirror=0`,
+    summary,
   };
 }
 

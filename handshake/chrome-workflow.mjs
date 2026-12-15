@@ -269,8 +269,11 @@ async function main() {
         summary: editSummary,
       });
       console.log(
-        `7. Opened live Wikipedia preview in Chrome for ${sandboxTitle}: hasRenderedPreview=${uiPreviewResult.preview.hasRenderedPreview}, publishButtonReady=${uiPreviewResult.preview.publishButtonReady}, captchaPresentOnPage=${uiPreviewResult.preview.captchaPresentOnPage}`
+        `7. Rendered live MediaWiki preview via Chrome session for ${sandboxTitle}: ok=${uiPreviewResult.apiPreview.ok}, htmlLength=${uiPreviewResult.apiPreview.htmlLength}, sections=${JSON.stringify(uiPreviewResult.apiPreview.sections)}`
       );
+      if (uiPreviewResult.apiPreview.previewSnippet) {
+        console.log(`   Preview snippet: ${uiPreviewResult.apiPreview.previewSnippet}`);
+      }
     } else if (writeSandbox && session.authenticated) {
       sandboxResult = editUserSandboxViaChrome({
         project,
@@ -306,7 +309,7 @@ async function main() {
           citation_v2: citationV2,
           sandbox_status: sandboxSaved
             ? "saved"
-            : uiPreviewResult?.preview?.hasRenderedPreview
+            : uiPreviewResult?.apiPreview?.ok
               ? "preview_rendered_in_chrome"
               : sandboxResult?.edit?.captcha
                 ? "blocked_by_wikipedia_captcha"
@@ -318,7 +321,7 @@ async function main() {
         modelDeclared: "chrome-session-verified/wcp-0.1",
         sideEffects: sandboxSaved
           ? ["user_sandbox_write", "citation_v2_index_emit"]
-          : uiPreviewResult?.preview?.hasRenderedPreview
+          : uiPreviewResult?.apiPreview?.ok
             ? ["chrome_sandbox_preview_rendered"]
             : ["staging_dry_run"],
       }),
