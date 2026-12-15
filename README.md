@@ -46,7 +46,7 @@ flowchart TB
 
 ![WCP deployed architecture](docs/diagrams/wcp-architecture.svg)
 
-See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the complete system architecture, handshake sequence chart, race-condition sequence diagram, task lifecycle state machine, and Citation v2 claim DAG.
+**Beta testers:** start with [`docs/BETA-ONBOARDING.md`](./docs/BETA-ONBOARDING.md), then see [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the complete system architecture, handshake sequence chart, race-condition sequence diagram, task lifecycle state machine, and Citation v2 claim DAG.
 
 ## Repository layout
 
