@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/alexander-morris/wiki-citation-protocol/schemas/citation-v2.schema.json",
+  "title": "Explicit Citation v2",
+  "description": "Explicit span-anchored citation record linking specific passages in a target wiki article to exact supporting or contradicting passages in a source work.",
+  "type": "object",
+  "required": [
+    "citation_id",
+    "claim_id",
+    "stage",
+    "target_spans",
+    "source",
+    "source_spans",
+    "relevance_audit"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "citation_id": {
+      "type": "string",
+      "description": "Stable identifier for this explicit citation record."
+    },
+    "claim_id": {
+      "type": "string",
+      "description": "Normalized claim identifier from schemas/claim.schema.json."
+    },
+    "stage": {
+      "type": "string",
+      "enum": ["unproofread", "proofread", "final_checked"],
+      "default": "unproofread"
+    },
+    "target_spans": {
+      "type": "array",
+      "minItems": 1,
+      "description": "One or more text blocks in the target Wikipedia article supported by this citation (supports disconnected sentences).",
+      "items": { "$ref": "#/$defs/text_span" }
+    },
+    "source": {
+      "type": "object",
+      "required": ["identifier_type", "identifier", "access_tier"],
+      "additionalProperties": false,
+      "properties": {
+        "identifier_type": {
+          "type": "string",
+          "enum": ["doi", "isbn", "arxiv", "url", "archive_url", "wikisource", "museum_record"]
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": { "type": "string" },
+        "access_tier": {
+          "type": "string",
+          "enum": ["open", "wikipedia_library", "paywalled_institutional", "private_archive"]
+        },
+        "content_sha256": {
+          "type": "string",
+          "description": "Optional hash of the verified source snapshot."
+        }
+      }
+    },
+    "source_spans": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Exact passages in the source work. For restricted paywalled works, exact text may be omitted in favor of quote_sha256 and locator.",
+      "items": { "$ref": "#/$defs/source_span" }
+    },
+    "relevance_audit": {
+      "type": "object",
+      "required": ["verdict", "most_relevant_passage_checked", "confirmation_bias_risk", "notes"],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": ["supports", "partially_supports", "contradicts", "not_found", "retracted_source"]
+        },
+        "most_relevant_passage_checked": {
+          "type": "boolean",
+          "description": "Confirms the verifier checked the most relevant passages in the source, not merely whether the topic was mentioned."
+        },
+        "confirmation_bias_risk": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "suggested_stronger_claim": {
+          "type": ["string", "null"],
+          "description": "Optional more precise wording better supported by the source's primary passages."
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "integrity_checks": {
+      "type": "array",
+      "description": "Links to post-publication audits, retraction catalogs (e.g. evidence.guide, Retraction Watch), or statistical checks.",
+      "items": {
+        "type": "object",
+        "required": ["registry", "status", "still_in_latest_version"],
+        "additionalProperties": false,
+        "properties": {
+          "registry": { "type": "string" },
+          "check_url": { "type": "string", "format": "uri" },
+          "status": {
+            "type": "string",
+            "enum": ["clean", "typo", "statistical_flag", "error_verified", "retracted"]
+          },
+          "still_in_latest_version": { "type": "boolean" },
+          "replicability_score": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text_span": {
+      "type": "object",
+      "required": ["exact", "prefix", "suffix"],
+      "additionalProperties": false,
+      "properties": {
+        "exact": { "type": "string", "minLength": 1 },
+        "prefix": { "type": "string" },
+        "suffix": { "type": "string" },
+        "section": { "type": "string" },
+        "start_offset": { "type": "integer", "minimum": 0 },
+        "end_offset": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "source_span": {
+      "type": "object",
+      "required": ["locator"],
+      "additionalProperties": false,
+      "properties": {
+        "locator": {
+          "type": "string",
+          "description": "Page number, section heading, table, appendix, or paragraph reference."
+        },
+        "exact": {
+          "type": "string",
+          "description": "Quoted passage (omitted or trimmed to fair-use snippet for paywalled sources)."
+        },
+        "prefix": { "type": "string" },
+        "suffix": { "type": "string" },
+        "quote_sha256": {
+          "type": "string",
+          "description": "SHA-256 commitment to the exact verified passage, enabling paywalled attestation without full-text redistribution."
+        }
+      }
+    }
+  }
+}

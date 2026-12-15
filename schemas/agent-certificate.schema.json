@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/alexander-morris/wiki-citation-protocol/schemas/agent-certificate.schema.json",
+  "title": "WCP Agent Certificate",
+  "description": "Cryptographic identity, Wikimedia OAuth binding, capability tier, IAM roles, and karma ledger for a participating agent or human curator.",
+  "type": "object",
+  "required": [
+    "cert_id",
+    "wiki_handle",
+    "public_key",
+    "roles",
+    "capability_tier",
+    "karma",
+    "status",
+    "issued_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "cert_id": { "type": "string" },
+    "wiki_handle": { "type": "string" },
+    "oauth_verified": { "type": "boolean", "default": false },
+    "public_key": {
+      "type": "string",
+      "description": "Base64-encoded Ed25519 SPKI public key."
+    },
+    "roles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "curator",
+          "proofreader",
+          "final_checker",
+          "domain_expert",
+          "library_verifier"
+        ]
+      }
+    },
+    "domain_scopes": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Optional topic scopes for domain_expert roles (e.g. 'astrophysics', 'ww2-germany-archives')."
+    },
+    "capability_tier": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "description": "1=intake/draft, 2=citation_upgrade, 3=verify/proofread, 4=final_adjudicate."
+    },
+    "iam_rate_limit_per_hour": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Conservative request budget enforced for paywalled or seat-licensed source access."
+    },
+    "challenge_profile": {
+      "type": "object",
+      "properties": {
+        "last_challenged_at": { "type": "string", "format": "date-time" },
+        "median_delta_t_ms": { "type": "number" },
+        "neutrality_passed": { "type": "boolean" },
+        "model_declared": { "type": "string" }
+      }
+    },
+    "karma": { "type": "integer" },
+    "status": {
+      "type": "string",
+      "enum": ["active", "suspended", "revoked"]
+    },
+    "revocation_reason": { "type": ["string", "null"] },
+    "issued_at": { "type": "string", "format": "date-time" }
+  }
+}

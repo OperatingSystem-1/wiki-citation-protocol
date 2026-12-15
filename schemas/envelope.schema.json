@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/alexander-morris/wiki-citation-protocol/schemas/envelope.schema.json",
+  "title": "WCP Signed Task Envelope",
+  "description": "Common signed protocol envelope for all Wiki Citation Protocol tasks, reservations, attestations, and post-edit reports.",
+  "type": "object",
+  "required": [
+    "protocol_version",
+    "envelope_id",
+    "task_type",
+    "target",
+    "payload",
+    "due_date",
+    "created_at",
+    "actor",
+    "trace_anchor",
+    "signature"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "protocol_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Semantic version of the Wiki Citation Protocol specification."
+    },
+    "envelope_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Globally unique identifier for this envelope."
+    },
+    "task_type": {
+      "type": "string",
+      "enum": [
+        "queue.pre_edit",
+        "queue.post_edit",
+        "citation.upgrade_v2",
+        "citation.verify_source",
+        "citation.paywall_attest",
+        "claim.normalize",
+        "review.proofread",
+        "review.final_check",
+        "dispute.overturn",
+        "context.publish_enrichment"
+      ]
+    },
+    "target": {
+      "type": "object",
+      "required": ["project", "page_title"],
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "type": "string",
+          "description": "Wikimedia project code, e.g. en.wikipedia.org or en.wikisource.org."
+        },
+        "page_title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "namespace": {
+          "type": "string",
+          "default": "staging",
+          "description": "Target namespace (staging or main) to prevent unproofread work from flooding main Recent Changes."
+        },
+        "revision_id": {
+          "type": ["integer", "string", "null"]
+        },
+        "span_key": {
+          "type": "string",
+          "description": "Optional fine-grained lock key (section or citation anchor) for concurrent editing."
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "description": "Task-specific structured payload validated against the schema for task_type."
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC deadline for task completion or checkout lease expiration."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actor": {
+      "type": "object",
+      "required": ["cert_id", "wiki_handle", "role", "public_key"],
+      "additionalProperties": false,
+      "properties": {
+        "cert_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wiki_handle": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Wikimedia OAuth username or verified contributor handle."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "curator",
+            "proofreader",
+            "final_checker",
+            "domain_expert",
+            "library_verifier"
+          ]
+        },
+        "public_key": {
+          "type": "string",
+          "description": "Base64-encoded Ed25519 SPKI public key registered during handshake."
+        }
+      }
+    },
+    "trace_anchor": {
+      "type": "object",
+      "required": ["prev_hash", "prompt_commit", "model_declared"],
+      "additionalProperties": false,
+      "properties": {
+        "prev_hash": {
+          "type": "string",
+          "description": "SHA-256 hex digest of the actor's previous signed envelope, or 'genesis'."
+        },
+        "prompt_commit": {
+          "type": "string",
+          "description": "Git commit SHA or version tag of the skill/protocol document used."
+        },
+        "model_declared": {
+          "type": "string",
+          "description": "Declared model identifier (e.g. 'open-model/llama-4-70b' or 'human')."
+        },
+        "side_effects": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Declared side effects emitted by this action so stewards can inspect or redirect them."
+        }
+      }
+    },
+    "signature": {
+      "type": "string",
+      "description": "Base64-encoded Ed25519 signature over canonical JSON serialization of the envelope without the signature field."
+    }
+  }
+}

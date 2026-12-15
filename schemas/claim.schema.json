@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/alexander-morris/wiki-citation-protocol/schemas/claim.schema.json",
+  "title": "Normalized Claim Node",
+  "description": "Canonical normalized claim representation grouping differently worded utterances into a traceable dependency DAG.",
+  "type": "object",
+  "required": [
+    "claim_id",
+    "normalized_statement",
+    "version",
+    "dependencies",
+    "utterances"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "claim_id": {
+      "type": "string",
+      "pattern": "^claim:[a-z0-9._-]+$"
+    },
+    "normalized_statement": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Simplest abstract phrasing of the claim, revisable over time as clustering improves."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "qualifiers": {
+      "type": "object",
+      "description": "Structured context constraints (time period, geographic scope, population, units) to prevent semantic conflation.",
+      "additionalProperties": true
+    },
+    "dependencies": {
+      "type": "array",
+      "description": "Upstream claim_ids or primary observation sources forming the claim dependency DAG.",
+      "items": {
+        "type": "object",
+        "required": ["upstream_id", "relation"],
+        "additionalProperties": false,
+        "properties": {
+          "upstream_id": { "type": "string" },
+          "relation": {
+            "type": "string",
+            "enum": ["derived_from", "primary_observation", "meta_analysis_of", "contradicted_by"]
+          },
+          "load_bearing": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    "utterances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["document_id", "citation_id", "drift_assessment"],
+        "additionalProperties": false,
+        "properties": {
+          "document_id": { "type": "string" },
+          "citation_id": { "type": "string" },
+          "drift_assessment": {
+            "type": "string",
+            "enum": ["faithful", "narrowed", "broadened", "distorted"]
+          }
+        }
+      }
+    }
+  }
+}
