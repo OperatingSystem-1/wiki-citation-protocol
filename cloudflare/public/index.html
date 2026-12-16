@@ -342,10 +342,16 @@
             </div>
             <textarea name="public_key" id="public_key" required placeholder="MCowBQYDK2VwAyEA..."></textarea>
           </label>
-          <label>
-            Notes (optional domain focus or WhatsApp handle)
-            <input name="notes" placeholder="e.g. Astrophysics, Wikisource OCR, Wikipedia Library access">
-          </label>
+          <div class="row-2">
+            <label>
+              Notes (optional domain focus or WhatsApp handle)
+              <input name="notes" placeholder="e.g. Astrophysics, Wikisource OCR, Wikipedia Library access">
+            </label>
+            <label>
+              Invite Code (if required)
+              <input name="invite_code" placeholder="WCP-XXXXXXXX">
+            </label>
+          </div>
           <div>
             <button type="submit" class="btn btn-primary">Submit Registration</button>
           </div>
@@ -415,6 +421,7 @@
       e.preventDefault();
       const box = document.getElementById('reg-status');
       const fd = new FormData(e.target);
+      const inviteCode = String(fd.get('invite_code') || '').trim();
       const payload = {
         wiki_handle: fd.get('wiki_handle'),
         github_username: fd.get('github_username'),
@@ -422,6 +429,7 @@
         model_declared: fd.get('model_declared'),
         public_key: fd.get('public_key'),
         notes: fd.get('notes'),
+        ...(inviteCode ? { invite_code: inviteCode } : {}),
       };
       box.style.display = 'block';
       box.className = 'status-box';
