@@ -3,7 +3,7 @@
  * Serves:
  *   1. Public website & interactive registration portal (/, /admin)
  *   2. Public registration & directory API (/api/register, /api/stats, /api/directory, /healthz)
- *   3. Jared-stewarded access control API (/api/admin/registrations, /api/admin/approve, /api/admin/revoke, /api/admin/ledger)
+ *   3. Jared-stewarded access control API (/api/admin/registrations, /api/admin/approve, /api/admin/revoke, /api/admin/ledger, /api/admin/invites, /api/admin/invites/revoke)
  *   4. Live Streamable HTTP MCP JSON-RPC 2.0 Server (/mcp) backed by Cloudflare D1
  */
 
@@ -71,6 +71,7 @@ const MCP_TOOLS = [
         roles: { type: "array", items: { type: "string" } },
         model_declared: { type: "string" },
         notes: { type: "string" },
+        invite_code: { type: "string" },
       },
     },
   },
@@ -263,6 +264,42 @@ function randomHex(byteCount = 16) {
   return bytesToHex(buf);
 }
 
+const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // A-Z0-9 minus ambiguous 0/O/1/I (32 chars)
+const INVITE_CODE_PREFIX = "WCP-";
+const INVITE_CODE_RANDOM_LEN = 8; // 12-char code: "WCP-XXXXXXXX"
+const DEFAULT_INVITE_TTL_DAYS = 7;
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function generateInviteCode() {
+  const buf = new Uint8Array(INVITE_CODE_RANDOM_LEN);
+  crypto.getRandomValues(buf);
+  let suffix = "";
+  for (let i = 0; i < buf.length; i++) {
+    suffix += INVITE_ALPHABET[buf[i] & 31];
+  }
+  return `${INVITE_CODE_PREFIX}${suffix}`;
+}
+
+function normalizeInviteCode(raw) {
+  return String(raw || "").trim().toUpperCase();
+}
+
+function isInviteExpired(expiresAt, nowIso) {
+  if (!expiresAt) return false;
+  const expMs = Date.parse(expiresAt);
+  const nowMs = Date.parse(nowIso);
+  if (Number.isNaN(expMs) || Number.isNaN(nowMs)) {
+    return expiresAt <= nowIso;
+  }
+  return expMs <= nowMs;
+}
+
 async function verifyEd25519(payloadObject, signatureBase64, publicKeyBase64) {
   try {
     const keyBytes = base64ToBytes(publicKeyBase64);
@@ -344,7 +381,7 @@ async function registerAgentInDb(env, args, { autoApprove = false } = {}) {
   const wikiHandle = String(args.wiki_handle || "").trim();
   const publicKey = String(args.public_key || "").trim();
   if (!wikiHandle || !publicKey) {
-    throw new Error("wiki_handle and public_key are required.");
+    throw new HttpError(400, "wiki_handle and public_key are required.");
   }
   const certId = `cert_${(await sha256Hex(publicKey)).slice(0, 12)}`;
   const roles = Array.isArray(args.roles) && args.roles.length ? args.roles : ["curator"];
@@ -358,36 +395,104 @@ async function registerAgentInDb(env, args, { autoApprove = false } = {}) {
     tokenHash = await sha256Hex(issuedToken);
   }
 
-  await env.DB.prepare(
-    `INSERT INTO agents (
-      cert_id, wiki_handle, github_username, public_key, roles_json,
-      capability_tier, status, mcp_token_hash, model_declared, oauth_verified,
-      notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(cert_id) DO UPDATE SET
-      wiki_handle = excluded.wiki_handle,
-      github_username = COALESCE(excluded.github_username, agents.github_username),
-      roles_json = excluded.roles_json,
-      model_declared = excluded.model_declared,
-      notes = COALESCE(excluded.notes, agents.notes),
-      updated_at = excluded.updated_at`
-  )
-    .bind(
+  const githubUsername = args.github_username
+    ? String(args.github_username).replace(/^@/, "").trim()
+    : null;
+  const rolesJson = JSON.stringify(roles);
+  const modelDeclared = String(args.model_declared || "open-model/unspecified");
+  const oauthVerified = autoApprove ? 1 : 0;
+  const notes = args.notes ? String(args.notes).slice(0, 500) : null;
+
+  if (env.REQUIRE_INVITE === "1") {
+    const inviteCode = normalizeInviteCode(args.invite_code);
+    if (!inviteCode) {
+      throw new HttpError(403, "valid invite code required");
+    }
+    const codeHash = await sha256Hex(inviteCode);
+    const invite = await env.DB.prepare(
+      "SELECT code_hash, expires_at, used_by_cert FROM invites WHERE code_hash = ?"
+    )
+      .bind(codeHash)
+      .first();
+
+    if (!invite || invite.used_by_cert || isInviteExpired(invite.expires_at, now)) {
+      throw new HttpError(403, "valid invite code required");
+    }
+
+    const markUsedStmt = env.DB.prepare(
+      `UPDATE invites
+       SET used_by_cert = ?, used_at = ?
+       WHERE code_hash = ? AND used_by_cert IS NULL AND (expires_at IS NULL OR expires_at > ?)`
+    ).bind(certId, now, codeHash, now);
+
+    const insertAgentStmt = env.DB.prepare(
+      `INSERT INTO agents (
+        cert_id, wiki_handle, github_username, public_key, roles_json,
+        capability_tier, status, mcp_token_hash, model_declared, oauth_verified,
+        notes, created_at, updated_at
+      ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM invites WHERE code_hash = ? AND used_by_cert = ?)
+      ON CONFLICT(cert_id) DO UPDATE SET
+        wiki_handle = excluded.wiki_handle,
+        github_username = COALESCE(excluded.github_username, agents.github_username),
+        roles_json = excluded.roles_json,
+        model_declared = excluded.model_declared,
+        notes = COALESCE(excluded.notes, agents.notes),
+        updated_at = excluded.updated_at`
+    ).bind(
       certId,
       wikiHandle,
-      args.github_username ? String(args.github_username).replace(/^@/, "").trim() : null,
+      githubUsername,
       publicKey,
-      JSON.stringify(roles),
+      rolesJson,
       tier,
       status,
       tokenHash,
-      String(args.model_declared || "open-model/unspecified"),
-      autoApprove ? 1 : 0,
-      args.notes ? String(args.notes).slice(0, 500) : null,
+      modelDeclared,
+      oauthVerified,
+      notes,
       now,
-      now
+      now,
+      codeHash,
+      certId
+    );
+
+    const [markRes] = await env.DB.batch([markUsedStmt, insertAgentStmt]);
+    if ((markRes?.meta?.changes ?? 0) !== 1) {
+      throw new HttpError(403, "valid invite code required");
+    }
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO agents (
+        cert_id, wiki_handle, github_username, public_key, roles_json,
+        capability_tier, status, mcp_token_hash, model_declared, oauth_verified,
+        notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(cert_id) DO UPDATE SET
+        wiki_handle = excluded.wiki_handle,
+        github_username = COALESCE(excluded.github_username, agents.github_username),
+        roles_json = excluded.roles_json,
+        model_declared = excluded.model_declared,
+        notes = COALESCE(excluded.notes, agents.notes),
+        updated_at = excluded.updated_at`
     )
-    .run();
+      .bind(
+        certId,
+        wikiHandle,
+        githubUsername,
+        publicKey,
+        rolesJson,
+        tier,
+        status,
+        tokenHash,
+        modelDeclared,
+        oauthVerified,
+        notes,
+        now,
+        now
+      )
+      .run();
+  }
 
   const saved = await env.DB.prepare("SELECT * FROM agents WHERE cert_id = ?").bind(certId).first();
   return {
@@ -928,10 +1033,14 @@ export default {
       try {
         const body = await request.json();
         const auth = await authenticateRequest(request, env);
-        const created = await registerAgentInDb(env, body, { autoApprove: auth.isAdmin });
+        const created = await registerAgentInDb(
+          env,
+          { ...body, invite_code: body?.invite_code },
+          { autoApprove: auth.isAdmin }
+        );
         return jsonResponse(created, 201);
       } catch (err) {
-        return jsonResponse({ error: String(err.message || err) }, 400);
+        return jsonResponse({ error: String(err.message || err) }, err.status || 400);
       }
     }
 
@@ -1007,6 +1116,133 @@ export default {
       if (pathname === "/api/admin/ledger" && request.method === "GET") {
         const rows = (await env.DB.prepare("SELECT * FROM ledger ORDER BY id DESC LIMIT 100").all()).results;
         return jsonResponse({ ledger: rows });
+      }
+
+      if (pathname === "/api/admin/invites" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const label = body?.label ? String(body.label).trim().slice(0, 200) : null;
+        const rawTtl = body?.ttl_days;
+        const ttlDays =
+          rawTtl === undefined || rawTtl === null || rawTtl === ""
+            ? DEFAULT_INVITE_TTL_DAYS
+            : Number(rawTtl);
+        if (!Number.isFinite(ttlDays) || ttlDays <= 0) {
+          return jsonResponse({ error: "ttl_days must be a positive number." }, 400);
+        }
+
+        const code = generateInviteCode();
+        const codeHash = await sha256Hex(code);
+        const nowMs = Date.now();
+        const createdAt = new Date(nowMs).toISOString();
+        const expiresAt = new Date(nowMs + ttlDays * 24 * 60 * 60 * 1000).toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO invites (code_hash, label, created_at, expires_at, used_by_cert, used_at)
+           VALUES (?, ?, ?, ?, NULL, NULL)`
+        )
+          .bind(codeHash, label, createdAt, expiresAt)
+          .run();
+
+        return jsonResponse(
+          {
+            code,
+            label,
+            created_at: createdAt,
+            expires_at: expiresAt,
+            ttl_days: ttlDays,
+          },
+          201
+        );
+      }
+
+      if (pathname === "/api/admin/invites" && request.method === "GET") {
+        const rows = (
+          await env.DB.prepare(
+            `SELECT
+               i.label,
+               i.created_at,
+               i.expires_at,
+               i.used_by_cert,
+               i.used_at,
+               a.wiki_handle AS used_by_handle
+             FROM invites i
+             LEFT JOIN agents a ON a.cert_id = i.used_by_cert
+             ORDER BY i.created_at DESC
+             LIMIT 200`
+          ).all()
+        ).results;
+        const nowIso = new Date().toISOString();
+        const invites = rows.map((row) => {
+          const expired = isInviteExpired(row.expires_at, nowIso);
+          const status = row.used_by_cert ? "used" : expired ? "expired" : "active";
+          return {
+            label: row.label ?? null,
+            created_at: row.created_at,
+            expires_at: row.expires_at ?? null,
+            used_by_cert: row.used_by_cert ?? null,
+            used_by_handle: row.used_by_handle ?? null,
+            used_at: row.used_at ?? null,
+            expired,
+            status,
+          };
+        });
+        return jsonResponse({ invites });
+      }
+
+      if (pathname === "/api/admin/invites/revoke" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        let codeHash = null;
+        if (body?.code) {
+          const normalized = normalizeInviteCode(body.code);
+          if (normalized) codeHash = await sha256Hex(normalized);
+        } else if (body?.code_hash) {
+          codeHash = String(body.code_hash).trim().toLowerCase();
+        }
+        if (!codeHash) {
+          return jsonResponse({ error: "code or code_hash is required." }, 400);
+        }
+
+        const existing = await env.DB.prepare(
+          "SELECT label, created_at, expires_at, used_by_cert, used_at FROM invites WHERE code_hash = ?"
+        )
+          .bind(codeHash)
+          .first();
+
+        if (!existing) {
+          return jsonResponse({
+            revoked: false,
+            note: "Invite not found; no changes made.",
+          });
+        }
+
+        if (existing.used_by_cert) {
+          return jsonResponse({
+            revoked: false,
+            label: existing.label ?? null,
+            used_by_cert: existing.used_by_cert,
+            used_at: existing.used_at ?? null,
+            note: "Invite already used; row preserved (no-op).",
+          });
+        }
+
+        const delRes = await env.DB.prepare(
+          "DELETE FROM invites WHERE code_hash = ? AND used_by_cert IS NULL"
+        )
+          .bind(codeHash)
+          .run();
+
+        if ((delRes?.meta?.changes ?? 0) === 0) {
+          return jsonResponse({
+            revoked: false,
+            note: "Invite already used or removed (no-op).",
+          });
+        }
+
+        return jsonResponse({
+          revoked: true,
+          label: existing.label ?? null,
+          note: "Unused invite deleted.",
+        });
       }
     }
 
